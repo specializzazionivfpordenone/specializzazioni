@@ -4,7 +4,14 @@
    vanno direttamente a Google e non passano di qui. */
 var CACHE = 'specvf-pagina-v1';
 
-self.addEventListener('install', function () { self.skipWaiting(); });
+// All'installazione si scarica subito una copia della pagina: così anche chi l'ha aperta una sola volta
+// la ritrova senza rete (se in quel momento la rete manca, l'installazione va avanti lo stesso).
+self.addEventListener('install', function (e) {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return fetch(self.registration.scope, { cache: 'reload' }).then(function (r) { if (r.ok) return c.put(self.registration.scope, r); });
+  }).catch(function () {}));
+});
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (nomi) {
     return Promise.all(nomi.filter(function (n) { return n !== CACHE; }).map(function (n) { return caches.delete(n); }));

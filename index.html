@@ -184,7 +184,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 14:51</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 15:05</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -201,7 +201,7 @@
 <section class="filtri" id="filtri">
   <label>Sede <select id="fSede"><option value="">Tutte</option></select></label>
   <label><input type="search" id="fTesto" placeholder="Cerca nome…"></label>
-  <span style="font-size:12px;color:var(--tenue)">Filtro: <b>clic sulla colonna</b> · doppio clic = togli</span>
+  <span style="font-size:12px;color:var(--tenue)">Filtro: <b>doppio clic sulla colonna</b> (di nuovo = togli) · clic = altre scelte</span>
   <div class="chips" id="chips"></div>
   <label id="lNascondi" style="display:none"><input type="checkbox" id="fNascondi"> Mostra solo le colonne filtrate</label>
   <button id="bAzzera">✕ Togli tutti i filtri</button>
@@ -744,6 +744,14 @@ function daCompilare(p, eGoogle) {
   }
   // Durante la ricerca di una persona i filtri di colonna restano da parte (e la tabella non appare "sbiadita").
   function colAtt() { return F.solo ? {} : F.colonne; }
+  var attesaClicFiltro = null;
+  function filtroVeloce(k) {
+    $('menuFiltro').style.display = 'none';
+    if (k === '__qual') return togliFiltro(k);
+    if (F.solo) lasciaRicerca();
+    if (F.colonne[k]) delete F.colonne[k]; else F.colonne[k] = isGoogle(k) ? 'op' : 'si';
+    render();
+  }
   function togliFiltro(k) {
     if (k === '__qual') { if (!F.qualifiche.length) return; F.qualifiche = []; }
     else { if (!F.colonne[k]) return; delete F.colonne[k]; }
@@ -789,7 +797,7 @@ function daCompilare(p, eGoogle) {
     h += '</tr><tr>';
     vis.forEach(function (c) { var scelta = !!colAtt()[c.key], dim = Object.keys(colAtt()).length && !scelta; h += '<th class="vert' + (dim ? ' tenue' : '') + (scelta ? ' scelta' : '') + (c.key === 'ist_prof' ? ' ist-inizio' : '') + (INIZI[c.key] ? ' inizio-gruppo' : '') + '" data-k="' + c.key + '" title="Filtra ' + esc(etichetta(c.key)) + '" style="color:' + (c.coloreX || c.coloreGruppo) + '"><span class="vt">' + esc(c.etichetta) + (isGoogle(c.key) ? ' ●' : '') + '</span></th>'; });
     h += '</tr><tr><th class="fisso c-qual freccia"><button data-filtro="__qual" class="' + (F.qualifiche.length && !F.solo ? 'attivo' : '') + '" title="' + (F.qualifiche.length ? 'Filtro attivo: ' + esc(F.qualifiche.join(', ')) + ' — doppio clic per toglierlo' : 'Scegli quali qualifiche vedere') + '">▼</button></th><th class="fisso c-nome freccia"></th>';
-    vis.forEach(function (c) { h += '<th class="freccia' + (c.key === 'ist_prof' ? ' ist-inizio' : '') + (INIZI[c.key] ? ' inizio-gruppo' : '') + '"><button data-filtro="' + c.key + '" class="' + (colAtt()[c.key] ? 'attivo m-' + colAtt()[c.key] : '') + '" title="' + (colAtt()[c.key] ? esc(FRASE_MODO[colAtt()[c.key]]) + ' — doppio clic per togliere il filtro' : 'Clic: scegli chi vedere (con X / senza X)') + '">' + (colAtt()[c.key] ? SIMBOLO_MODO[colAtt()[c.key]] : '▼') + '</button></th>'; });
+    vis.forEach(function (c) { h += '<th class="freccia' + (c.key === 'ist_prof' ? ' ist-inizio' : '') + (INIZI[c.key] ? ' inizio-gruppo' : '') + '"><button data-filtro="' + c.key + '" class="' + (colAtt()[c.key] ? 'attivo m-' + colAtt()[c.key] : '') + '" title="' + (colAtt()[c.key] ? esc(FRASE_MODO[colAtt()[c.key]]) + ' — doppio clic per togliere il filtro' : 'Doppio clic: ' + (isGoogle(c.key) ? 'solo gli operativi (verdi)' : 'solo chi ha la X (senza i limitati)') + ' · Clic: altre scelte') + '">' + (colAtt()[c.key] ? SIMBOLO_MODO[colAtt()[c.key]] : '▼') + '</button></th>'; });
     h += '</tr></thead><tbody>';
     var totVis = 0, totAll = 0, ncol = vis.length + (adminQui ? 3 : 2);
     D.sedi.forEach(function (s) {
@@ -818,9 +826,14 @@ function daCompilare(p, eGoogle) {
     $('contenitore').innerHTML = h;
     $('conteggio').textContent = totVis + ' su ' + totAll + ' persone';
     adattaLarghezza(vis, adminQui);
-    $('contenitore').querySelectorAll('th.vert').forEach(function (th) { th.onclick = function (e) { apriMenuFiltro(th.getAttribute('data-k'), th); e.stopPropagation(); }; });
-    $('contenitore').querySelectorAll('[data-filtro]').forEach(function (b) { b.onclick = function (e) { apriMenuFiltro(b.getAttribute('data-filtro'), b); e.stopPropagation(); }; b.ondblclick = function (e) { togliFiltro(b.getAttribute('data-filtro')); e.stopPropagation(); }; });
-    $('contenitore').querySelectorAll('th.vert').forEach(function (th) { th.ondblclick = function (e) { togliFiltro(th.getAttribute('data-k')); e.stopPropagation(); }; });
+    // Colonne: clic = menu con tutte le scelte (aperto con un attimo di ritardo, così un doppio clic non lo fa lampeggiare);
+    // doppio clic = filtro veloce (● solo operativi verdi, altre solo X senza i limitati), di nuovo doppio clic = tolto.
+    var colleghi = function (el, k) {
+      el.onclick = function (e) { e.stopPropagation(); clearTimeout(attesaClicFiltro); attesaClicFiltro = setTimeout(function () { var a = el.isConnected ? el : document.querySelector('[data-filtro="' + k + '"]'); if (a) apriMenuFiltro(k, a); }, 260); };
+      el.ondblclick = function (e) { e.stopPropagation(); clearTimeout(attesaClicFiltro); filtroVeloce(k); };
+    };
+    $('contenitore').querySelectorAll('th.vert').forEach(function (th) { colleghi(th, th.getAttribute('data-k')); });
+    $('contenitore').querySelectorAll('[data-filtro]').forEach(function (b) { colleghi(b, b.getAttribute('data-filtro')); });
     $('contenitore').querySelectorAll('td.mod').forEach(function (td) {
       td.onclick = function (e) { e.stopPropagation(); clicCella(td.getAttribute('data-id'), td.getAttribute('data-k')); };
       td.ondblclick = function (e) { e.stopPropagation(); sel = { id: td.getAttribute('data-id'), k: td.getAttribute('data-k') }; mostraSelezione(true); };
