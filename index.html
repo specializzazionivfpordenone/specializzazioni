@@ -199,7 +199,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 17:41</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 18:46</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -222,7 +222,7 @@
   <button id="bAzzera" title="Torna alla schermata principale (anche con il tasto Esc)">✕ Togli tutti i filtri</button>
   <button id="bIstruttori">Istruttori ▶</button>
   <span id="conteggio" style="font-size:13px;color:var(--tenue)"></span>
-  <span class="legenda-breve">Le colonne con <b>●</b> si aggiornano da sole ogni mattina dal file Google <b>«Personale Operativo Specializzato»</b>: <b class="op">X</b> operativo · <b class="sosp">X</b> NON operativo · <b class="nd">X</b> in attesa di controllo · <b class="lim">L</b> = limitato · <span class="ist-leg"></span> istruttore · <span class="da-compilare-leg">Nome rosso</span> = da compilare · clic = dettagli</span>
+  <span class="legenda-breve">Le colonne con <b>●</b> si aggiornano da sole ogni mattina dal file Google <b>«Personale Operativo Specializzato»</b>: <b class="op">X</b> operativo · <b class="sosp">X</b> NON operativo · <b class="lim">L</b> = limitato · <span class="ist-leg"></span> istruttore · <span class="da-compilare-leg">Nome rosso</span> = da compilare · clic = dettagli</span>
 </section>
 <div id="adminBar" class="admin-bar" style="display:none"></div>
 <div id="avvisoManuale" class="avviso" style="display:none"></div>
@@ -568,7 +568,7 @@ function daCompilare(p, eGoogle) {
     return '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Specializzazioni VF Pordenone — Turno ' + esc(opz.turno) + '</title><style>' + css + '</style></head><body>' +
       '<div class="testa">' + (logo ? '<img src="' + logo + '" alt="">' : '') + '<div><h1>Specializzazioni Personale VF Pordenone</h1>' + righe.join('<br>') + '</div></div>' +
       tabelle +
-      '<div class="legenda">● colonne aggiornate ogni mattina dal file Google «Personale Operativo Specializzato»: <b class="op">X</b> operativo · <b class="sosp">X</b> NON operativo · <b class="nd">X</b> in attesa di controllo · <b class="lim">L</b> limitato · <span class="tri"></span> istruttore</div>' +
+      '<div class="legenda">● colonne aggiornate ogni mattina dal file Google «Personale Operativo Specializzato»: <b class="op">X</b> operativo · <b class="sosp">X</b> NON operativo · <b class="lim">L</b> limitato · <span class="tri"></span> istruttore</div>' +
       '</body></html>';
   }
   window.documentoStampaVF = documentoStampa;   // usato anche dalle prove automatiche
