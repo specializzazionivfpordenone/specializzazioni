@@ -184,7 +184,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 16:47</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 17:40</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -201,10 +201,10 @@
 <section class="filtri" id="filtri">
   <label>Sede <select id="fSede"><option value="">Tutte</option></select></label>
   <label><input type="search" id="fTesto" placeholder="Cerca nome…"></label>
-  <span class="aiuto-filtro" style="font-size:12px;color:var(--tenue)" title="Doppio clic sul titolo di una colonna (o sulla ▼): nelle colonne con ● restano solo gli operativi (X verde); nelle altre solo chi ha la X, senza i limitati. Un altro doppio clic toglie il filtro. Un clic singolo apre il menu con tutte le scelte.">Filtro: <b>doppio clic</b> su colonna: ● solo operativi, altre solo X senza L · di nuovo = togli</span>
+  <span class="aiuto-filtro" style="font-size:12px;color:var(--tenue)" title="Doppio clic sul titolo di una colonna (o sulla ▼): nelle colonne con ● restano solo gli operativi (X verde); nelle altre solo chi ha la X, senza i limitati. Un altro doppio clic toglie il filtro. Un clic singolo apre il menu con tutte le scelte. Il tasto Esc riporta sempre alla schermata principale.">Filtro: <b>doppio clic</b> su colonna: ● solo operativi, altre solo X senza L · di nuovo = togli</span>
   <div class="chips" id="chips"></div>
   <label id="lNascondi" style="display:none"><input type="checkbox" id="fNascondi"> Mostra solo le colonne filtrate</label>
-  <button id="bAzzera">✕ Togli tutti i filtri</button>
+  <button id="bAzzera" title="Torna alla schermata principale (anche con il tasto Esc)">✕ Togli tutti i filtri</button>
   <button id="bIstruttori">Istruttori ▶</button>
   <span id="conteggio" style="font-size:13px;color:var(--tenue)"></span>
   <span class="legenda-breve">Le colonne con <b>●</b> si aggiornano da sole ogni mattina dal file Google <b>«Personale Operativo Specializzato»</b>: <b class="op">X</b> operativo · <b class="sosp">X</b> NON operativo · <b class="nd">X</b> in attesa di controllo · <b class="lim">L</b> = limitato · <span class="ist-leg"></span> istruttore · <span class="da-compilare-leg">Nome rosso</span> = da compilare · clic = dettagli</span>
@@ -1023,14 +1023,7 @@ function daCompilare(p, eGoogle) {
     if (e.key === 'ArrowDown' && risCerca.length) { attCerca = Math.min(attCerca + 1, risCerca.length - 1); evidenziaCerca(); e.preventDefault(); }
     else if (e.key === 'ArrowUp' && risCerca.length) { attCerca = Math.max(attCerca - 1, 0); evidenziaCerca(); e.preventDefault(); }
     else if (e.key === 'Enter') { if ($('cercaRis').style.display === 'block') vaiAPersona(risCerca[attCerca]); e.preventDefault(); }
-    else if (e.key === 'Escape') { esciRicerca(); this.blur(); }
   };
-  // Esc anche quando il cursore non è nella casella (nessun menu, finestra o casella selezionata aperti).
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || !F.solo || document.activeElement === $('cercaGen')) return;
-    if (sel || document.querySelector('.velo.visibile') || $('menuFiltro').style.display === 'block') return;
-    esciRicerca();
-  });
 
   function render() { if (!D) return; renderTestata(); renderFiltri(); renderTabella(); renderBarra(); }
 
@@ -1131,9 +1124,29 @@ function daCompilare(p, eGoogle) {
     }
     if (nuovo) { sel = { id: nuovo.getAttribute('data-id'), k: nuovo.getAttribute('data-k') }; mostraSelezione(false); assicuraVisibile(nuovo); }
   }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('fumetto').style.display === 'block') { $('fumetto').style.display = 'none'; e.stopImmediatePropagation(); return; } }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && rigaGialla && !document.querySelector('.visibile')) { togliRigaGialla(); e.stopImmediatePropagation(); } }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('menuFiltro').style.display === 'block') { $('menuFiltro').style.display = 'none'; e.stopImmediatePropagation(); } }, true);
+  // Esc riporta sempre alla schermata principale, un passo alla volta: prima chiude quello che è aperto
+  // (finestra, fumetto, menu, casella selezionata, ricerca, riga gialla), poi toglie tutti i filtri e torna
+  // all'inizio delle specializzazioni. Non tocca mai le modifiche non salvate e non fa uscire dall'amministratore.
+  function filtriAttivi() { return !!(F.sede || F.testo || Object.keys(F.colonne).length || F.qualifiche.length || F.nascondi); }
+  function tastoEsc() {
+    var velo = document.querySelectorAll('.velo.visibile');
+    if (velo.length) { var v = velo[velo.length - 1], b = v.querySelector('[data-chiudi]'); if (b) b.click(); else v.classList.remove('visibile'); return; }
+    if ($('fumetto').style.display === 'block') { $('fumetto').style.display = 'none'; return; }
+    if ($('menuFiltro').style.display === 'block') { $('menuFiltro').style.display = 'none'; return; }
+    if (sel || $('popCella').style.display === 'block') { chiudiSelezione(); return; }
+    var att = document.activeElement;
+    if (att === $('cercaGen') || F.solo || $('cercaRis').style.display === 'block') { esciRicerca(); $('cercaGen').blur(); return; }
+    if (att === $('fTesto') || att === $('fSede')) att.blur();   // dalle caselle dei filtri si va dritti alla schermata principale
+    else if (rigaGialla) { togliRigaGialla(); return; }
+    togliRigaGialla(); $('cercaGen').value = '';
+    if (filtriAttivi()) { azzeraFiltri(); render(); }
+    $('contenitore').scrollLeft = 0; aggiornaBottoneIstruttori();
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    tastoEsc();
+  }, true);
   document.addEventListener('keydown', function (e) {
     if (/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '') || document.querySelector('.velo.visibile')) return;
     var k = e.key;
@@ -1149,7 +1162,6 @@ function daCompilare(p, eGoogle) {
     else if ((k === 'i' || k === 'I') && chiaveIstruttore(sel.k)) { impostaIstruttore(sel.id, sel.k); e.preventDefault(); }
     else if (k === 'Enter') { mostraSelezione(true); e.preventDefault(); }
     else if (k === 'Delete' || k === 'Backspace') { impostaSpec(sel.id, sel.k, null); e.preventDefault(); }
-    else if (k === 'Escape') chiudiSelezione();
     else if (k === 'ArrowRight') { spostaSelezione(1, 0); e.preventDefault(); }
     else if (k === 'ArrowLeft') { spostaSelezione(-1, 0); e.preventDefault(); }
     else if (k === 'ArrowDown') { spostaSelezione(0, 1); e.preventDefault(); }
