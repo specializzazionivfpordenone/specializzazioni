@@ -9,7 +9,6 @@ User-agent: Slackbot-LinkExpanding
 User-agent: LinkedInBot
 User-agent: Discordbot
 User-agent: SkypeUriPreview
-User-agent: Applebot
 Allow: /
 
 User-agent: *
