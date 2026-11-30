@@ -183,7 +183,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 25/11 21:33</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 14:23</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -461,10 +461,16 @@ function daCompilare(p, eGoogle) {
       var r = google.script.run.withSuccessHandler(ok).withFailureHandler(ko);
       return r[nome].apply(r, args);
     }
-    fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: nome, args: args }) })
+    var ctrl = window.AbortController ? new AbortController() : null, scad = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
+    fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: nome, args: args }), signal: ctrl ? ctrl.signal : undefined })
       .then(function (risp) { if (!risp.ok) throw new Error('Il server ha risposto ' + risp.status); return risp.json(); })
-      .then(function (x) { if (x && x.ok) ok(x.r); else ko(new Error(x && x.errore || 'Risposta non valida')); })
-      .catch(function (e) { ko(e && e.message === 'Failed to fetch' ? new Error('Collegamento non riuscito: controlla la connessione a Internet') : e); });
+      .then(function (x) { clearTimeout(scad); if (x && x.ok) ok(x.r); else ko(new Error(x && x.errore || 'Risposta non valida')); },
+        function (e) {
+          clearTimeout(scad);
+          var nome_ = e && e.name, msg = e && e.message;
+          ko(nome_ === 'AbortError' ? new Error('il server non ha risposto entro 45 secondi')
+            : msg === 'Failed to fetch' || /NetworkError|Load failed/i.test(msg || '') ? new Error('collegamento non riuscito: controlla la connessione a Internet') : e);
+        });
   }
   function chiama(nome, args, ok) {
     chiamaServer(nome, args, ok, function (e) { toast('Errore: ' + (e && e.message || e), 8000); });
@@ -1224,18 +1230,32 @@ function daCompilare(p, eGoogle) {
     toast(p.nome + ' inserito nel Turno ' + dest + ': premi Salva per confermare.', 6000);
   };
 
+  // Ogni salvataggio ha un codice: se la connessione cade e si ripreme Salva sulle stesse modifiche,
+  // il codice è lo stesso e il server non le applica due volte (anche se il primo tentativo era arrivato).
+  var tentativoSalva = null;
+  function codiceSalvataggio(richiesta) {
+    var firma = JSON.stringify(richiesta);
+    if (!tentativoSalva || tentativoSalva.firma !== firma) tentativoSalva = { firma: firma, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+    return tentativoSalva.id;
+  }
   $('bSalva').onclick = function () {
     var richiesta = { modifiche: Object.keys(pend.mod).map(function (k) { return pend.mod[k]; }), nuove: pend.nuove, rimosse: pend.rimosse };
+    richiesta.idSalvataggio = codiceSalvataggio({ modifiche: richiesta.modifiche, nuove: richiesta.nuove, rimosse: richiesta.rimosse });
     $('bSalva').disabled = true; $('bSalva').textContent = 'Salvataggio…';
-    chiama('apiSalva', [token, richiesta], function (r) {
-      $('bSalva').disabled = false; $('bSalva').textContent = 'Salva';
+    chiamaServer('apiSalva', [token, richiesta], function (r) {
+      $('bSalva').disabled = false; $('bSalva').textContent = 'Salva'; tentativoSalva = null;
       if (!r.ok) { if (r.errore === 'sessione') { esci(true); toast('Sessione scaduta: rientra con il PIN. Le modifiche non sono state salvate.', 8000); } return; }
       var nomi = function (ids) { return ids.map(function (id) { var p = D.persone.filter(function (x) { return x.id === id; })[0]; return p ? p.nome : id; }).join(', '); };
       D = r.dati; firmaDati = JSON.stringify(r.dati); pend = { mod: {}, nuove: [], rimosse: [] };
       var msg = 'Modifiche salvate.';
       if (r.conflitti.length) msg = 'Attenzione: i dati di ' + nomi(r.conflitti) + ' erano stati cambiati da un altro amministratore. Le tue modifiche su di loro NON sono state salvate: ricontrolla e ripeti.';
       if (r.rifiutate.length) msg += ' Non salvate: ' + r.rifiutate.map(function (x) { return (x.id || 'nuova persona') + ' (' + x.motivo + ')'; }).join(', ') + '.';
+      if (r.gia && !r.conflitti.length && !r.rifiutate.length) msg = 'Modifiche salvate (erano già arrivate prima che cadesse la connessione).';
       toast(msg, r.conflitti.length || r.rifiutate.length ? 12000 : 3000); render();
+    }, function (e) {
+      // Connessione caduta o server che non risponde: le modifiche restano qui, si può ripremere Salva.
+      $('bSalva').disabled = false; $('bSalva').textContent = 'Salva';
+      toast('Salvataggio NON confermato (' + (e && e.message || e) + '). Le modifiche sono ancora qui: quando torna la connessione premi di nuovo Salva. Non verranno registrate due volte.', 15000);
     });
   };
   $('bAnnulla').onclick = function () { if (confirm('Annullare tutte le modifiche non salvate?')) { pend = { mod: {}, nuove: [], rimosse: [] }; render(); } };
