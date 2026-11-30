@@ -1,2 +1,16 @@
+# Niente motori di ricerca: la pagina non deve comparire su Google.
+# Solo i programmi che creano l'anteprima del link (WhatsApp, Telegram, Facebook, ecc.) possono leggerla.
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: WhatsApp
+User-agent: TelegramBot
+User-agent: Twitterbot
+User-agent: Slackbot-LinkExpanding
+User-agent: LinkedInBot
+User-agent: Discordbot
+User-agent: SkypeUriPreview
+User-agent: Applebot
+Allow: /
+
 User-agent: *
 Disallow: /
