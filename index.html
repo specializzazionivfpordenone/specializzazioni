@@ -22,6 +22,7 @@
   header .spazio { flex:1; }
   .pill { display:inline-flex; align-items:center; gap:6px; background:#fff; color:var(--testo); border-radius:14px; padding:3px 10px; font-size:12px; }
   .pall { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .pill.offline { background:#FFE0B2; color:#6d3500; font-weight:600; }
   .verde { background:var(--ok); } .arancione { background:var(--arancio); } .rosso { background:var(--ko); }
   button { font:inherit; cursor:pointer; border:1px solid var(--bordo); background:#fff; border-radius:6px; padding:5px 10px; }
   button.primario { background:var(--rosso); color:#fff; border-color:var(--rosso); }
@@ -183,7 +184,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 14:23</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 14:51</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -192,7 +193,7 @@
   <button class="chiaro" id="bAdmin" title="Sei in sola consultazione. Clic per entrare come amministratore (con il PIN).">Visualizzatore ▾</button>
 </header>
 <div class="barra-salva" id="barraSalva">
-  <span>⚠ <span id="nModifiche"></span> — premi <b>Salva</b> per renderle definitive</span>
+  <span id="testoBarra">⚠ <span id="nModifiche"></span> — premi <b>Salva</b> per renderle definitive</span>
   <button id="bAnnulla">Annulla</button><button class="salva" id="bSalva">Salva</button>
 </div>
 <nav class="schede"><span id="schede" class="turni-btn"></span><div class="cerca-gen"><input type="search" id="cercaGen" placeholder="🔍 Trova una persona in tutti i turni…" autocomplete="off" aria-label="Trova una persona in tutti i turni"><div class="cerca-ris" id="cercaRis"></div></div><span class="info" id="ultimaMod"></span></nav>
@@ -618,7 +619,10 @@ function daCompilare(p, eGoogle) {
     else if (s === 'verde') txt = '«Personale Operativo Specializzato» controllato il ' + fmtBreve(c.quando);
     else if (s === 'arancione') txt = 'Controllo parziale del ' + fmt(c.quando);
     else txt = '«Personale Operativo Specializzato» NON aggiornato (ultimo controllo: ' + fmt(c.quando) + ')';
-    $('semaforo').innerHTML = '<span class="pall ' + s + '"></span><span>' + esc(txt) + '</span>';
+    $('semaforo').classList.toggle('offline', offline);
+    if (offline) $('semaforo').innerHTML = '<span>⚠ Senza connessione — dati ' + (D._ricevuti ? 'aggiornati al ' + esc(fmtBreve(D._ricevuti)) : 'dell\'ultima visita') + '</span>';
+    else $('semaforo').innerHTML = '<span class="pall ' + s + '"></span><span>' + esc(txt) + '</span>';
+    $('semaforo').title = offline ? 'Il server non risponde: stai vedendo l\'ultima copia arrivata su questo PC. Si aggiorna da sola quando torna la connessione.' : '';
     $('schede').innerHTML = D.turniElenco.map(function (t) { return '<button data-t="' + t + '" class="' + (t === F.turno ? 'attiva' : '') + '">Turno ' + t + '</button>'; }).join('');
     var u = D.turni[F.turno] && D.turni[F.turno].ultimaModifica;
     $('ultimaMod').innerHTML = 'Ultima modifica Turno ' + F.turno + ': <b>' + esc(fmt(u)) + '</b>';
@@ -927,11 +931,39 @@ function daCompilare(p, eGoogle) {
       if (td) assicuraVisibile(td);
     }
   }
+  // Modifiche non salvate messe al sicuro anche nella memoria del browser (una per ruolo): se la pagina si chiude,
+  // si ricarica o si esce per inattività, al rientro con lo stesso ruolo vengono riproposte.
+  var CHIAVE_PEND = 'specvf_pend_v1_', ripresaDaProporre = true;   // finché non si è chiesto se riprenderle, non si cancellano
+  function custodisci() {
+    if (!ruolo) return;
+    if (!nPend()) { if (!ripresaDaProporre) dimentica(); return; }   // modifiche tolte a mano: niente da custodire
+    try { localStorage.setItem(CHIAVE_PEND + ruolo, JSON.stringify({ pend: pend, tentativo: tentativoSalva, quando: new Date().toISOString() })); } catch (e) {}
+  }
+  function dimentica() { if (ruolo) try { localStorage.removeItem(CHIAVE_PEND + ruolo); } catch (e) {} }
+  function proponiRipresa() {
+    if (!ruolo) return;
+    ripresaDaProporre = false;
+    if (nPend()) return;
+    var c = null; try { c = JSON.parse(localStorage.getItem(CHIAVE_PEND + ruolo)); } catch (e) {}
+    if (!c || !c.pend) return;
+    var n = Object.keys(c.pend.mod || {}).length + (c.pend.nuove || []).length + (c.pend.rimosse || []).length;
+    if (!n) return dimentica();
+    var chi = ruolo === 'SUPER' ? 'Super-amministratore' : 'Turno ' + ruolo;
+    if (confirm('Su questo PC ci sono ' + n + (n === 1 ? ' modifica non salvata' : ' modifiche non salvate') + ' (' + chi + ', ' + fmtBreve(c.quando) + ').\n\n' +
+        'OK = riprenderle (poi controllale e premi Salva)\nAnnulla = cancellarle')) {
+      pend = { mod: c.pend.mod || {}, nuove: c.pend.nuove || [], rimosse: c.pend.rimosse || [] }; tentativoSalva = c.tentativo || null;
+      render(); toast('Modifiche riprese: controllale e premi Salva.', 8000);
+    } else dimentica();
+  }
   function renderBarra() {
     var n = nPend();
+    custodisci();
     $('barraSalva').classList.toggle('visibile', n > 0);
     adattaAltezza();
-    $('nModifiche').textContent = n + (n === 1 ? ' modifica non salvata' : ' modifiche non salvate');
+    var quante = '<span id="nModifiche">' + n + (n === 1 ? ' modifica non salvata' : ' modifiche non salvate') + '</span>';
+    if (attesaRete && puoRipartireDaSolo()) $('testoBarra').innerHTML = '⏳ ' + quante + ' — <b>in attesa di connessione</b>: le salvo da solo appena torna la rete';
+    else if (attesaRete) $('testoBarra').innerHTML = '⚠ ' + quante + ' — connessione assente o salvataggio non confermato: premi <b>Salva</b> quando torna la rete';
+    else $('testoBarra').innerHTML = '⚠ ' + quante + ' — premi <b>Salva</b> per renderle definitive';
   }
   // ---- Ricerca generale del personale (tutti i turni) ----
   var risCerca = [], attCerca = 0;
@@ -1232,33 +1264,48 @@ function daCompilare(p, eGoogle) {
 
   // Ogni salvataggio ha un codice: se la connessione cade e si ripreme Salva sulle stesse modifiche,
   // il codice è lo stesso e il server non le applica due volte (anche se il primo tentativo era arrivato).
-  var tentativoSalva = null;
+  var tentativoSalva = null, attesaRete = false, salvataggioInCorso = false;
+  function richiestaAttuale() { return { modifiche: Object.keys(pend.mod).map(function (k) { return pend.mod[k]; }), nuove: pend.nuove, rimosse: pend.rimosse }; }
   function codiceSalvataggio(richiesta) {
     var firma = JSON.stringify(richiesta);
     if (!tentativoSalva || tentativoSalva.firma !== firma) tentativoSalva = { firma: firma, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+    custodisci();
     return tentativoSalva.id;
   }
-  $('bSalva').onclick = function () {
-    var richiesta = { modifiche: Object.keys(pend.mod).map(function (k) { return pend.mod[k]; }), nuove: pend.nuove, rimosse: pend.rimosse };
-    richiesta.idSalvataggio = codiceSalvataggio({ modifiche: richiesta.modifiche, nuove: richiesta.nuove, rimosse: richiesta.rimosse });
+  // Il salvataggio rimasto in sospeso per la rete riparte da solo, ma solo se le modifiche sono ancora
+  // esattamente quelle per cui era stato premuto Salva (stesso codice: il server non le registra due volte).
+  function puoRipartireDaSolo() { return attesaRete && tentativoSalva && nPend() > 0 && JSON.stringify(richiestaAttuale()) === tentativoSalva.firma; }
+  function salva(automatico) {
+    if (salvataggioInCorso || !token || !nPend()) return;
+    var richiesta = richiestaAttuale();
+    richiesta.idSalvataggio = codiceSalvataggio(richiestaAttuale());
+    salvataggioInCorso = true;
     $('bSalva').disabled = true; $('bSalva').textContent = 'Salvataggio…';
     chiamaServer('apiSalva', [token, richiesta], function (r) {
-      $('bSalva').disabled = false; $('bSalva').textContent = 'Salva'; tentativoSalva = null;
-      if (!r.ok) { if (r.errore === 'sessione') { esci(true); toast('Sessione scaduta: rientra con il PIN. Le modifiche non sono state salvate.', 8000); } return; }
+      salvataggioInCorso = false; attesaRete = false;
+      $('bSalva').disabled = false; $('bSalva').textContent = 'Salva';
+      if (!r.ok) { if (r.errore === 'sessione') { tentativoSalva = null; custodisci(); esci(true); toast('Sessione scaduta: rientra con il PIN. Le modifiche sono rimaste su questo PC: al rientro ti verrà proposto di riprenderle.', 10000); } return; }
+      tentativoSalva = null;
       var nomi = function (ids) { return ids.map(function (id) { var p = D.persone.filter(function (x) { return x.id === id; })[0]; return p ? p.nome : id; }).join(', '); };
-      D = r.dati; firmaDati = JSON.stringify(r.dati); pend = { mod: {}, nuove: [], rimosse: [] };
-      var msg = 'Modifiche salvate.';
+      D = arrivati(r.dati); pend = { mod: {}, nuove: [], rimosse: [] }; dimentica();
+      var msg = automatico ? 'Connessione tornata: modifiche salvate.' : 'Modifiche salvate.';
       if (r.conflitti.length) msg = 'Attenzione: i dati di ' + nomi(r.conflitti) + ' erano stati cambiati da un altro amministratore. Le tue modifiche su di loro NON sono state salvate: ricontrolla e ripeti.';
       if (r.rifiutate.length) msg += ' Non salvate: ' + r.rifiutate.map(function (x) { return (x.id || 'nuova persona') + ' (' + x.motivo + ')'; }).join(', ') + '.';
       if (r.gia && !r.conflitti.length && !r.rifiutate.length) msg = 'Modifiche salvate (erano già arrivate prima che cadesse la connessione).';
-      toast(msg, r.conflitti.length || r.rifiutate.length ? 12000 : 3000); render();
+      toast(msg, r.conflitti.length || r.rifiutate.length ? 12000 : 4000); render();
     }, function (e) {
-      // Connessione caduta o server che non risponde: le modifiche restano qui, si può ripremere Salva.
+      // Connessione caduta o server che non risponde: le modifiche restano qui (e nella memoria del browser).
+      salvataggioInCorso = false; attesaRete = true; segnaRete(false);
       $('bSalva').disabled = false; $('bSalva').textContent = 'Salva';
-      toast('Salvataggio NON confermato (' + (e && e.message || e) + '). Le modifiche sono ancora qui: quando torna la connessione premi di nuovo Salva. Non verranno registrate due volte.', 15000);
+      renderBarra();
+      if (!automatico) toast('Salvataggio NON confermato (' + (e && e.message || e) + '). Le modifiche sono al sicuro su questo PC: appena torna la connessione le salvo da solo, senza registrarle due volte.', 12000);
     });
-  };
-  $('bAnnulla').onclick = function () { if (confirm('Annullare tutte le modifiche non salvate?')) { pend = { mod: {}, nuove: [], rimosse: [] }; render(); } };
+  }
+  function riprovaSalva() { if (puoRipartireDaSolo()) salva(true); else if (attesaRete) renderBarra(); }
+  $('bSalva').onclick = function () { salva(false); };
+  window.addEventListener('online', riprovaSalva);
+  setInterval(riprovaSalva, window.INTERVALLO_RIPROVA_MS || 20000);
+  $('bAnnulla').onclick = function () { if (confirm('Annullare tutte le modifiche non salvate?')) { pend = { mod: {}, nuove: [], rimosse: [] }; tentativoSalva = null; dimentica(); render(); } };
   window.addEventListener('beforeunload', function (e) { if (nPend()) { e.preventDefault(); e.returnValue = ''; } });
 
   // Clic sul nome o sulla qualifica: la riga si colora di giallo per seguirla con l'occhio.
@@ -1289,7 +1336,7 @@ function daCompilare(p, eGoogle) {
 
   // Accesso
   $('bAdmin').onclick = function () {
-    if (ruolo) { if (!nPend() || confirm('Hai modifiche non salvate: uscire comunque?')) esci(); return; }
+    if (ruolo) { if (!nPend()) esci(); else if (confirm('Hai modifiche non salvate: uscire comunque? Verranno perse.')) { dimentica(); tentativoSalva = null; esci(); } return; }
     $('lRuolo').value = D.turniElenco.indexOf(F.turno) >= 0 ? F.turno : 'A'; $('lPin').value = ''; $('lErrore').textContent = ''; apri('vLogin'); $('lPin').focus();
   };
   $('lPin').onkeydown = function (e) { if (e.key === 'Enter') $('lEntra').click(); };
@@ -1301,10 +1348,10 @@ function daCompilare(p, eGoogle) {
         $('lErrore').textContent = r.bloccatoFino ? 'Troppi tentativi: accesso bloccato fino alle ' + new Date(r.bloccatoFino).toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }) + '.' : 'PIN errato. Tentativi rimasti: ' + r.rimasti + '.';
         return;
       }
-      token = r.token; ruolo = r.ruolo; memo.set('tok', token); memo.set('ruolo', ruolo);
+      token = r.token; ruolo = r.ruolo; memo.set('tok', token); memo.set('ruolo', ruolo); ripresaDaProporre = true;
       if (ruolo !== 'SUPER') { if (F.solo) lasciaRicerca(); if (F.turno !== ruolo) azzeraFiltri(); F.turno = ruolo; }
       chiudi('vLogin');
-      if (r.dati) { D = r.dati; firmaDati = JSON.stringify(r.dati); render(); } else carica();
+      if (r.dati) { D = arrivati(r.dati); render(); proponiRipresa(); } else carica();
     });
   };
   function esci(silenzioso) {
@@ -1355,7 +1402,7 @@ function daCompilare(p, eGoogle) {
         if (r.errore === 'sessione') { chiudi('vSuper'); esci(true); toast('Accesso scaduto: rientra con il PIN.', 6000); $('bAdmin').click(); return; }
         $('suErrore').textContent = r.errore; return;
       }
-      if (r.dati) { D = r.dati; firmaDati = JSON.stringify(r.dati); renderSuper(); render(); }
+      if (r.dati) { D = arrivati(r.dati); renderSuper(); render(); }
       if (dopo) dopo(r);
     }, function (e) {
       if (bottone) { bottone.disabled = false; bottone.textContent = testo; }
@@ -1392,17 +1439,23 @@ function daCompilare(p, eGoogle) {
       if (avvisato) { avvisato = false; $('toast').style.display = 'none'; }
     }, true);
   });
+  function esciPerInattivita() {
+    var cerano = nPend();
+    custodisci();
+    document.querySelectorAll('.velo.visibile').forEach(function (v) { v.classList.remove('visibile'); });
+    chiudiSelezione(); esci(); avvisato = false;
+    toast('Sei uscito dalla modalità amministratore per inattività (10 minuti).' + (cerano ? ' Le modifiche non salvate sono rimaste su questo PC: rientrando ti verrà proposto di riprenderle.' : ''), 15000);
+  }
+  window.__esciPerInattivita = esciPerInattivita;
   setInterval(function () {
     if (!ruolo) return;
     var fermo = Date.now() - ultimaAttivita;
     if (fermo >= INATTIVITA_MS) {
-      document.querySelectorAll('.velo.visibile').forEach(function (v) { v.classList.remove('visibile'); });
-      chiudiSelezione(); esci(); avvisato = false;
-      toast('Sei uscito dalla modalità amministratore per inattività (10 minuti).', 15000);
+      esciPerInattivita();
     } else if (fermo >= INATTIVITA_MS - AVVISO_MS && !avvisato) {
       avvisato = true;
       toast('Tra 1 minuto esci dalla modalità amministratore per inattività: muovi il mouse o premi un tasto per restare.' +
-        (nPend() ? ' ATTENZIONE: hai ' + nPend() + ' modifiche NON salvate, verrebbero perse.' : ''), AVVISO_MS);
+        (nPend() ? ' Hai ' + nPend() + ' modifiche NON salvate: resteranno su questo PC e al rientro ti verrà proposto di riprenderle.' : ''), AVVISO_MS);
     }
   }, window.CONTROLLO_INATTIVITA_MS || 15000);
 
@@ -1418,14 +1471,22 @@ function daCompilare(p, eGoogle) {
     } catch (e) {}
   }
   var firmaDati = '';   // per capire se i dati arrivati sono diversi da quelli a video
+  // Stato della connessione: se il server non risponde si continua a mostrare l'ultima copia arrivata, con l'avviso.
+  var offline = false;
+  function segnaRete(ok) { var prima = offline; offline = !ok; if (prima !== offline && D) renderTestata(); }
+  function arrivati(d) { firmaDati = JSON.stringify(d); d._ricevuti = new Date().toISOString(); salvaLocale(d); segnaRete(true); return d; }
   function carica() {
-    if (!token) { var vecchi = leggiLocale(); if (vecchi && vecchi.catalogo && vecchi.persone) { D = vecchi; render(); } }
-    chiama('apiDati', [token], function (d) {
-      firmaDati = JSON.stringify(d);
-      D = d; salvaLocale(d);
+    var vecchi = leggiLocale();
+    if (!D && vecchi && vecchi.catalogo && vecchi.persone) { D = vecchi; render(); }
+    chiamaServer('apiDati', [token], function (d) {
+      D = arrivati(d);
       if (token && !d.ruolo) { token = null; ruolo = null; memo.set('tok', null); memo.set('ruolo', null); }
       else ruolo = d.ruolo;
-      render();
+      render(); proponiRipresa();
+    }, function (e) {
+      segnaRete(false);
+      if (D && ruolo) proponiRipresa();
+      if (!D) toast('Errore: ' + (e && e.message || e) + '. Su questo PC non c\'è ancora nessuna copia dei dati: riprova quando torna la connessione.', 15000);
     });
   }
   // Aggiornamento automatico: ogni 2 minuti e quando si torna sulla scheda, così le pagine già aperte
@@ -1442,19 +1503,28 @@ function daCompilare(p, eGoogle) {
     chiamaServer('apiDati', [token], function (d) {
       aggiornaInCorso = false;
       var firma = JSON.stringify(d);
-      if (firma === firmaDati || occupato()) return;
+      if (firma === firmaDati || occupato()) { if (D) { D._ricevuti = new Date().toISOString(); salvaLocale(D); } segnaRete(true); return; }
       if (token && !d.ruolo) return;   // sessione scaduta: ci pensa il controllo di inattività
-      firmaDati = firma; D = d; if (!token) salvaLocale(d);
+      D = arrivati(d);
       var c = $('contenitore'), top = c.scrollTop, left = c.scrollLeft;
       render(); c.scrollTop = top; c.scrollLeft = left;
-    }, function () { aggiornaInCorso = false; });
+    }, function () { aggiornaInCorso = false; segnaRete(false); });
   }
   window.aggiornaDatiVF = aggiornaSilenzioso;
   setInterval(aggiornaSilenzioso, window.INTERVALLO_AGGIORNA_MS || 120000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - ultimoAggiorna > 20000) aggiornaSilenzioso(); });
+  // Senza connessione si riprova più spesso (ogni 20 secondi) e subito quando il computer dice che la rete è tornata.
+  setInterval(function () { if (offline) aggiornaSilenzioso(); }, window.INTERVALLO_OFFLINE_MS || 20000);
+  window.addEventListener('online', function () { aggiornaSilenzioso(); });
+  window.addEventListener('offline', function () { segnaRete(false); });
 
   token = memo.get('tok'); ruolo = memo.get('ruolo');
   carica();
+  // Pagina apribile anche senza connessione (solo sul sito: non dentro Google né aprendo il file dal desktop).
+  if ('serviceWorker' in navigator && !(window.google && google.script) && !/google/i.test(location.hostname) &&
+      (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
 })();
 </script>
 </body>
