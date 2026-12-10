@@ -106,6 +106,27 @@
   .tenue { opacity:.25; }
   tr.sede td { padding:3px 6px; background:#EEF1F5; font-weight:700; text-transform:uppercase; font-size:12px; letter-spacing:.4px; position:sticky; left:0; }
   tr.persona:hover td { background:#F7FAFF; }
+  /* Riga TOTALE in fondo: staccata dalla tabella, conta le persone mostrate (segue sede e filtri) */
+  tbody.totali tr.spazio td { height:22px; padding:0; border:none !important; background:var(--fondo); }
+  tbody.totali tr.tot-titolo td { padding:5px 8px; background:#37474F; color:#fff; font-weight:700; font-size:13px; letter-spacing:.3px; position:sticky; left:0; border-top:3px solid #37474F; }
+  tbody.totali tr.tot-titolo td span { font-weight:400; opacity:.85; margin-left:8px; letter-spacing:0; }
+  tbody.totali td { background:#F4F6F9; }
+  tbody.totali td.c-nome { font-size:13px; font-weight:700; white-space:nowrap; }
+  tbody.totali td.tot-n { text-align:center; font-weight:800; font-size:13px; padding:4px 0; min-width:var(--w, 28px); width:var(--w, 28px); max-width:var(--w, 28px); cursor:default; }
+  tbody.totali tr.t-tot td { background:#fff; color:#000; font-weight:900; padding-top:7px; padding-bottom:7px; border-bottom:2px solid #37474F; } tbody.totali tr.t-tot td.c-nome { font-size:17px; letter-spacing:.5px; } tbody.totali tr.t-tot td.tot-n { font-size:19px; font-weight:900; }
+  tbody.totali tr.t-tot .d2 { display:inline-block; letter-spacing:-0.6px; transform-origin:center; }   /* 2 cifre: stessa altezza delle altre, se serve stringite in larghezza (stringiDueCifre) */
+  tbody.totali tr.t-tot .zero { font-size:14px; }
+  tbody.totali tr.t-lim td, tbody.totali tr.t-nonop td, tbody.totali tr.t-ist td { font-weight:600; }  /* le righe «di cui» più leggere del TOTALE */
+  tbody.totali tr.t-lim td.tot-n, tbody.totali tr.t-nonop td.tot-n, tbody.totali tr.t-ist td.tot-n { font-size:12px; font-weight:600; }
+  tbody.totali tr.t-lim td.c-nome, tbody.totali tr.t-nonop td.c-nome, tbody.totali tr.t-ist td.c-nome { font-size:12px; }
+  tbody.totali .zero { color:#b5bcc6; font-weight:400; }
+  tbody.totali td.tot-n { cursor:pointer; }
+  /* Colonna illuminata dal TOTALE: passando col mouse o cliccando su un numero si vede di che specializzazione è */
+  #contenitore td.col-luce { background:#FFF3E0 !important; }
+  #contenitore tbody.totali td.col-luce { background:#FFE0B2 !important; box-shadow:inset 2px 0 0 #FB8C00, inset -2px 0 0 #FB8C00; }
+  tbody.totali tr.t-lim td.tot-n, tbody.totali tr.t-lim td.c-nome { color:#D35400; }
+  tbody.totali tr.t-nonop td.tot-n, tbody.totali tr.t-nonop td.c-nome { color:#C62828; }
+  tbody.totali tr.t-ist td.tot-n, tbody.totali tr.t-ist td.c-nome { color:#8A6D00; }
   tr.nuova td { font-style:italic; color:var(--tenue); }
   .op { color:var(--ok); } .sosp { color:var(--ko); } .nd { color:#8a8f98; }
   .lim { color:#D35400; font-weight:900; }
@@ -199,7 +220,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 30/11 18:46</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 10/12 10:21</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -450,6 +471,25 @@ function daCompilare(p, eGoogle) {
   return !Object.keys(s).some(function (k) { return s[k] && !(eGoogle && eGoogle(k)); });
 }
 
+// Riga TOTALE: per ogni colonna quante delle persone mostrate hanno la specializzazione (X, L, o nelle ● verde,
+// rossa o in attesa) e, di queste, quante sono limitate (L), NON operative (●, rosse) e anche istruttori.
+function contaTotali(persone, chiavi, chiaviGoogle) {
+  var t = {};
+  chiavi.forEach(function (k) {
+    var c = { tot: 0, lim: 0, nonop: 0, ist: 0 }, g = chiaviGoogle.indexOf(k) >= 0;
+    persone.forEach(function (p) {
+      var v = p.spec ? p.spec[k] : null, st = g && p.stato ? p.stato[k] : null;
+      if (!v && !st) return;
+      c.tot++;
+      if (!g && eLimitato(v)) c.lim++;
+      if (st && st.s !== 'op') c.nonop++;
+      if (eIstruttore(p, k)) c.ist++;
+    });
+    t[k] = c;
+  });
+  return t;
+}
+
 
 </script>
 <script>
@@ -504,7 +544,7 @@ function daCompilare(p, eGoogle) {
   }
   function aggiornaFormatoStampa() {
     var a3 = $('sIstruttori').checked;
-    $('sFormato').textContent = 'Foglio ' + (a3 ? 'A3' : 'A4') + ' orizzontale. Se la stampante non ha l\'A' + (a3 ? '3' : '4') + ', scegli «Salva come PDF».';
+    $('sFormato').textContent = a3 ? 'Foglio orizzontale, consigliato A3 (su A4 esce tutto ma più piccolo).' : 'Foglio A4 orizzontale.';
   }
   function apriStampa() {
     $('sTurni').innerHTML = D.turniElenco.map(function (t) { return '<label><input type="radio" name="sTurno" value="' + t + '"' + (t === F.turno ? ' checked' : '') + '> Turno ' + t + '</label>'; }).join('');
@@ -546,12 +586,21 @@ function daCompilare(p, eGoogle) {
       });
       blocchi[blocchi.length - 1].righe += h;
     });
+    // TOTALE in fondo all'ultimo foglio, su tutte le persone stampate (sedi scelte ed eventuale filtro).
+    var stampate = persone.filter(function (p) { return sedi.indexOf(p.sede) >= 0; });
+    if (blocchi.length && stampate.length) blocchi[blocchi.length - 1].righe += righeTotale(stampate, cols, {
+      fissi: 2, titolo: 'Turno ' + opz.turno + ' · ' + (opz.sedi && opz.sedi.length ? opz.sedi.join(', ') : 'tutte le sedi') + ' · ' + stampate.length + (stampate.length === 1 ? ' persona' : ' persone') + (opz.filtrate ? ' · solo le persone filtrate' : ''),
+      inizio: function (testo) { return '<td class="q"></td><td class="nm">' + esc(testo) + '</td>'; },
+      classeCol: function (c) { return inizio[c.key] ? ' ig' : ''; }
+    }).replace(/<span class="zero">0<\/span>/g, '0');
     var tabelle = blocchi.map(function (b, i) { return '<table class="' + (i ? 'nuovo-foglio' : '') + '">' + colgroup + testata + '<tbody>' + b.righe + '</tbody></table>'; }).join('');
     var c = D.config.controllo, logo = (document.querySelector('header img.logo') || {}).src || '';
     var righe = ['<b>Turno ' + esc(opz.turno) + '</b> · Sedi: ' + esc(opz.sedi && opz.sedi.length ? opz.sedi.join(', ') : 'tutte') + ' · ' + tot + (tot === 1 ? ' persona' : ' persone'),
       'Prospetto turni di riferimento: ' + esc(D.config.prospetto || '') + ' · File Google «Personale Operativo Specializzato» controllato il ' + esc(c ? fmt(c.quando) : '—') + ' · Stampato il ' + esc(fmt(new Date().toISOString()))];
     if (opz.filtrate) righe.push('Filtro: ' + esc(descriviFiltri()));
-    var css = '@page{size:' + (a3 ? 'A3' : 'A4') + ' landscape;margin:7mm}' +
+    // Solo orientamento orizzontale e margini sicuri: il formato (A4/A3) lo decide la stampante, la tabella si adatta
+    // alla larghezza del foglio scelto e la prima e l'ultima colonna non finiscono mai fuori dall'area stampabile.
+    var css = '@page{size:landscape;margin:10mm}' +
       'body{font-family:Arial,Helvetica,sans-serif;color:#1d2330;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       '.testa{display:flex;align-items:center;gap:3mm;margin-bottom:2mm}.testa img{width:11mm;height:11mm}.testa h1{font-size:' + (a3 ? 15 : 13) + 'pt;margin:0;color:#B71C1C}.testa div{font-size:' + (a3 ? 8.5 : 7.5) + 'pt;line-height:1.35}' +
       'table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:' + (a3 ? 8 : 7) + 'pt}' +
@@ -562,6 +611,9 @@ function daCompilare(p, eGoogle) {
       'th.q,th.nm{vertical-align:bottom;text-align:left;padding:1mm}td.q,td.nm{padding:0.4mm 1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       'td.cella{text-align:center;font-weight:bold;height:' + (a3 ? 5 : 4.4) + 'mm;position:relative}' +
       '.ig{border-left:0.6mm solid #5b6573}tr.sede td{background:#eceff3;font-weight:bold;padding:0.6mm 1mm}' +
+      'tr.spazio td{border:none;height:3mm}tr.tot-titolo td{background:#37474F;color:#fff;font-weight:bold;padding:0.8mm 1mm}tr.tot-titolo span{font-weight:normal;margin-left:2mm}' +
+      'tr.tot-riga td{background:#f1f3f6;font-weight:bold;height:' + (a3 ? 5 : 4.4) + 'mm}tr.tot-riga td.tot-n{text-align:center}tr.t-tot td{background:#fff;color:#000;font-weight:900;font-size:' + (a3 ? 10 : 9) + 'pt;border-bottom:0.5mm solid #37474F}tr.t-lim td,tr.t-nonop td,tr.t-ist td{font-weight:normal}' +
+      'tr.t-lim td{color:#D35400}tr.t-nonop td{color:#C62828}tr.t-ist td{color:#8A6D00}' +
       '.op,.sosp{display:inline-block;min-width:3.2mm;line-height:3.2mm;border-radius:0.5mm;color:#fff}.op{background:#12A537}.sosp{background:#E3120B}.nd{color:#8a8f98}.lim{color:#D35400;font-weight:900}sup.m{font-size:5pt}' +
       '.ist-angolo{position:absolute;top:0;right:0;width:0;height:0;border-top:2mm solid #C9A000;border-left:2mm solid transparent}' +
       '.legenda{margin-top:2mm;font-size:' + (a3 ? 8 : 7) + 'pt;color:#444}.legenda b.op,.legenda b.sosp{padding:0 0.6mm}.tri{display:inline-block;width:0;height:0;border-top:2mm solid #C9A000;border-left:2mm solid transparent}';
@@ -797,7 +849,57 @@ function daCompilare(p, eGoogle) {
     if ((p.spec[k] || p.stato[k]) && eIstruttore(p, k)) corpo += '<br><span style="color:#a07800">▲ È anche ' + esc(nomiIstruttore(p, k)) + '.</span>';
     return { classe: classe, html: testa + corpo };
   }
+  // Colonna illuminata (intestazione in alto + tutte le caselle) per capire a che specializzazione appartiene un numero del TOTALE.
+  function spegniColonna() { $('contenitore').querySelectorAll('.col-luce').forEach(function (x) { x.classList.remove('col-luce'); }); evidenziaCroce(tdSelezionata()); }
+  function luceColonna(k) {
+    spegniColonna();
+    var c = $('contenitore'), th = c.querySelector('th.vert[data-k="' + k + '"]'), b = c.querySelector('[data-filtro="' + k + '"]');
+    c.querySelectorAll('td[data-k="' + k + '"]').forEach(function (x) { x.classList.add('col-luce'); });
+    if (th) th.classList.add('col-attiva'); if (b) b.parentNode.classList.add('col-attiva');
+  }
+  function nascondiFumetto() { $('fumetto').style.display = 'none'; if (colonnaFissa) { colonnaFissa = null; spegniColonna(); } }
+  function fumettoTotale(td, k) {
+    var t = ULTIMI_TOT[k]; if (!t) return;
+    colonnaFissa = k; luceColonna(k);
+    var g = isGoogle(k), col = colonne().filter(function (c) { return c.key === k; })[0] || {};
+    var h = '<b>' + esc(etichetta(k)) + (g ? ' ●' : '') + '</b><span style="color:var(--tenue);font-size:12px">' + esc(TITOLO_TOT) + '</span><br>' +
+      '<span style="font-size:15px"><b style="display:inline">TOTALE: ' + t.tot + '</b></span>' +
+      (g ? '<br><span style="color:#C62828">di cui NON operativi: ' + t.nonop + '</span>' : '<br><span style="color:#D35400">di cui limitati (L): ' + t.lim + '</span>') +
+      (istruttoriDi(k).length ? '<br><span style="color:#8A6D00">di cui istruttori: ' + t.ist + '</span>' : '');
+    var f = $('fumetto'), rc = td.getBoundingClientRect();
+    f.className = 'fumetto'; f.innerHTML = h; f.style.display = 'block';
+    var x = Math.min(rc.left, window.innerWidth - f.offsetWidth - 8), y = rc.top - f.offsetHeight - 8;
+    if (y < 8) y = rc.bottom + 6;
+    f.style.left = Math.max(8, x) + 'px'; f.style.top = y + 'px';
+  }
+  // Righe del TOTALE: «TOTALE» (chi ha la specializzazione) e, di questi, limitati (L), NON operativi (●) e istruttori.
+  // persone = quelle mostrate; o = { qual, nome, az, classeCol(c), titolo } per adattarle a schermo e stampa.
+  var RIGHE_TOT = [
+    { k: 'tot', cl: 't-tot', testo: 'TOTALE', aiuto: 'hanno la specializzazione (X, L o, nelle colonne ●, verde, rossa o in attesa)' },
+    { k: 'lim', cl: 't-lim', testo: 'di cui limitati (L)', aiuto: 'di cui limitati (L)' },
+    { k: 'nonop', cl: 't-nonop', testo: 'di cui NON operativi', aiuto: 'di cui NON operativi (X rossa nelle colonne ●)' },
+    { k: 'ist', cl: 't-ist', testo: 'di cui istruttori ◥', aiuto: 'di cui sono anche istruttori' }
+  ];
+  var ULTIMI_TOT = {}, TITOLO_TOT = '', colonnaFissa = null;
+  function righeTotale(persone, cols, o) {
+    var t = contaTotali(persone, cols.map(function (c) { return c.key; }), D.chiaviGoogle), ncol = cols.length + o.fissi;
+    if (o.schermo) { ULTIMI_TOT = t; TITOLO_TOT = o.titolo; }
+    var h = '<tr class="spazio"><td colspan="' + ncol + '"></td></tr><tr class="tot-titolo"><td colspan="' + ncol + '">TOTALE<span>' + esc(o.titolo) + '</span></td></tr>';
+    RIGHE_TOT.forEach(function (r) {
+      h += '<tr class="tot-riga ' + r.cl + '">' + o.inizio(r.testo);
+      cols.forEach(function (c) {
+        var n = t[c.key][r.k], vuota = r.k !== 'tot' && !n;
+        h += '<td class="tot-n' + o.classeCol(c) + '" data-k="' + c.key + '" title="' + esc(c.etichetta + ': ' + n + ' ' + r.aiuto) + '">' + (vuota ? '' : !n ? '<span class="zero">0</span>' : n > 9 ? '<span class="d2">' + n + '</span>' : n) + '</td>';
+      });
+      h += '</tr>';
+    });
+    return h;
+  }
+  function titoloTotale(n, filtri) {
+    return 'Turno ' + F.turno + ' · ' + (F.sede || 'tutte le sedi') + ' · ' + n + (n === 1 ? ' persona' : ' persone') + (filtri ? ' · solo le persone filtrate' : '');
+  }
   function renderTabella() {
+    if (colonnaFissa) { $('fumetto').style.display = 'none'; colonnaFissa = null; }   // la tabella si ridisegna: il fumetto del totale non vale più
     var cols = colonne(), adminQui = ruolo && (ruolo === 'SUPER' || ruolo === F.turno);
     var vis = F.nascondi && Object.keys(colAtt()).length ? cols.filter(function (c) { return colAtt()[c.key]; }) : cols;
     var tutte = vista().filter(function (p) { return p.turno === F.turno && (p.attivo || p._nuova); });
@@ -814,13 +916,14 @@ function daCompilare(p, eGoogle) {
     h += '</tr><tr><th class="fisso c-qual freccia"><button data-filtro="__qual" class="' + (F.qualifiche.length && !F.solo ? 'attivo' : '') + '" title="' + (F.qualifiche.length ? 'Filtro attivo: ' + esc(F.qualifiche.join(', ')) + ' — doppio clic per toglierlo' : 'Scegli quali qualifiche vedere') + '">▼</button></th><th class="fisso c-nome freccia"></th>';
     vis.forEach(function (c) { h += '<th class="freccia' + (c.key === 'ist_prof' ? ' ist-inizio' : '') + (INIZI[c.key] ? ' inizio-gruppo' : '') + '"><button data-filtro="' + c.key + '" class="' + (colAtt()[c.key] ? 'attivo m-' + colAtt()[c.key] : '') + '" title="' + (colAtt()[c.key] ? esc(FRASE_MODO[colAtt()[c.key]]) + ' — doppio clic per togliere il filtro' : 'Doppio clic: ' + (isGoogle(c.key) ? 'solo gli operativi (verdi)' : 'solo chi ha la X (senza i limitati)') + ' · Clic: altre scelte') + '">' + (colAtt()[c.key] ? SIMBOLO_MODO[colAtt()[c.key]] : '▼') + '</button></th>'; });
     h += '</tr></thead><tbody>';
-    var totVis = 0, totAll = 0, ncol = vis.length + (adminQui ? 3 : 2);
+    var totVis = 0, totAll = 0, ncol = vis.length + (adminQui ? 3 : 2), perTotale = [];
     D.sedi.forEach(function (s) {
       if (F.sede && F.sede !== s && !F.solo) return;
       var inSede = ordinaPersone(tutte.filter(function (p) { return p.sede === s; }), D.qualifiche);
       var mostrate = inSede.filter(function (p) { return ids[p.id] && !(F.solo && p._nuova); });
       var nReali = inSede.filter(function (p) { return !p._nuova; }).length;
       totVis += mostrate.filter(function (p) { return !p._nuova; }).length; totAll += nReali;
+      perTotale = perTotale.concat(mostrate.filter(function (p) { return !p._nuova; }));
       if (F.solo && !mostrate.length) return;   // in ricerca: niente righe delle sedi vuote
       h += '<tr class="sede"><td colspan="' + ncol + '">' + esc(s) + ' — ' + mostrate.filter(function (p) { return !p._nuova; }).length + ' su ' + nReali + '</td></tr>';
       mostrate.forEach(function (p, i) {
@@ -836,9 +939,19 @@ function daCompilare(p, eGoogle) {
         h += '</tr>';
       });
     });
-    h += '</tbody></table>';
+    h += '</tbody>';
+    // TOTALE in fondo (non durante la ricerca di una persona): conta le persone mostrate, quindi segue sede e filtri.
+    if (!F.solo && perTotale.length) {
+      var conFiltri = !!(F.testo || Object.keys(F.colonne).length || F.qualifiche.length);
+      h += '<tbody class="totali">' + righeTotale(perTotale, vis, {
+        schermo: true, fissi: adminQui ? 3 : 2, titolo: titoloTotale(perTotale.length, conFiltri),
+        inizio: function (testo) { return '<td class="fisso c-qual"></td><td class="fisso c-nome">' + esc(testo) + '</td>' + (adminQui ? '<td class="fisso c-az"></td>' : ''); },
+        classeCol: function (c) { return (c.key === 'ist_prof' ? ' ist-inizio' : '') + (INIZI[c.key] ? ' inizio-gruppo' : ''); }
+      }) + '</tbody>';
+    }
+    h += '</table>';
     if (!tutte.length) h = '<div class="vuoto">Nessuna persona in questo turno.</div>';
-    $('contenitore').innerHTML = h;
+    $('contenitore').innerHTML = h + '<div id="spazioTot"></div>';
     $('conteggio').textContent = totVis + ' su ' + totAll + ' persone';
     adattaLarghezza(vis, adminQui);
     // Colonne: clic = menu con tutte le scelte (aperto con un attimo di ritardo, così un doppio clic non lo fa lampeggiare);
@@ -864,6 +977,12 @@ function daCompilare(p, eGoogle) {
       f.style.left = Math.max(8, x) + 'px'; f.style.top = Math.max(8, y) + 'px';
       e.stopPropagation();
     }; });
+    $('contenitore').querySelectorAll('tbody.totali td.tot-n').forEach(function (td) {
+      var k = td.getAttribute('data-k');
+      td.onmouseenter = function () { if (!colonnaFissa) luceColonna(k); };
+      td.onmouseleave = function () { if (!colonnaFissa) spegniColonna(); };
+      td.onclick = function (e) { e.stopPropagation(); togliRigaGialla(); fumettoTotale(td, k); };
+    });
     $('contenitore').querySelectorAll('button[data-az]').forEach(function (b) { b.onclick = function () { azione(b.getAttribute('data-az'), b.getAttribute('data-id')); }; });
   }
 
@@ -886,6 +1005,15 @@ function daCompilare(p, eGoogle) {
     }
     adattaAltezza();
     aggiornaBottoneIstruttori();
+    stringiDueCifre();
+  }
+  // Nel TOTALE i numeri hanno tutti la stessa altezza: quelli a due cifre, se non stanno nella colonna,
+  // si stringono solo in larghezza (tutti dello stesso fattore, così restano uguali tra loro).
+  function stringiDueCifre() {
+    var sp = $('contenitore').querySelectorAll('tbody.totali tr.t-tot .d2'), k = 1;
+    sp.forEach(function (s) { s.style.transform = ''; });
+    sp.forEach(function (s) { var libero = s.parentNode.clientWidth - 3, w = s.getBoundingClientRect().width; if (w > libero) k = Math.min(k, libero / w); });
+    if (k < 1) sp.forEach(function (s) { s.style.transform = 'scaleX(' + k.toFixed(3) + ')'; });
   }
   function aggiornaBottoneIstruttori() {
     var cont = $('contenitore'), th = cont.querySelector('th.vert.ist-inizio'), b = $('bIstruttori');
@@ -917,7 +1045,7 @@ function daCompilare(p, eGoogle) {
     var passi = Math.max(1, Math.round(Math.abs(e.deltaY) / 100)) * 3;
     var dest = Math.max(0, Math.min(righe.length - 1, prima + (e.deltaY > 0 ? passi : -passi)));
     c.scrollTop += righe[dest].getBoundingClientRect().top - alto;
-    $('fumetto').style.display = 'none';
+    nascondiFumetto();
   }, { passive: false });
 
   // La tabella finisce sopra la barra "modifiche non salvate", e la casella appena modificata resta visibile.
@@ -938,6 +1066,16 @@ function daCompilare(p, eGoogle) {
     if (t.left < sinistra) c.scrollLeft -= Math.ceil(sinistra - t.left) + 4;
     else if (t.right > destra) c.scrollLeft += Math.ceil(t.right - destra) + 4;
   }
+  // Spazio vuoto sotto la tabella, quanto basta perché scorrendo fino in fondo il riquadro TOTALE
+  // possa salire fin sotto i titoli delle colonne (così i numeri stanno vicino ai nomi delle specializzazioni).
+  function spazioTotale() {
+    var cont = $('contenitore'), sp = $('spazioTot'), tit = cont.querySelector('tbody.totali tr.tot-titolo'), thead = cont.querySelector('thead'), tab = cont.querySelector('table');
+    if (!sp) return;
+    sp.style.height = '0px';
+    if (!tit || !thead || !tab || tab.offsetHeight <= cont.clientHeight) return;   // tabella che sta tutta nello schermo: non serve
+    var blocco = tab.getBoundingClientRect().bottom - tit.getBoundingClientRect().top;
+    sp.style.height = Math.max(0, Math.floor(cont.clientHeight - thead.offsetHeight - blocco)) + 'px';
+  }
   function adattaAltezza() {
     var cont = $('contenitore'), barra = $('barraSalva');
     // Le parti fisse (intestazione in alto, qualifica/nome/azioni a sinistra) non devono coprire la casella selezionata.
@@ -955,6 +1093,7 @@ function daCompilare(p, eGoogle) {
     }
     var hb = 0;
     cont.style.maxHeight = Math.max(200, window.innerHeight - cont.getBoundingClientRect().top - hb - 2) + 'px';
+    spazioTotale();
     if (ultimaCella) {
       var td = cont.querySelector('td.cella[data-id="' + ultimaCella.id + '"][data-k="' + ultimaCella.k + '"]');
       if (td) assicuraVisibile(td);
@@ -1146,7 +1285,7 @@ function daCompilare(p, eGoogle) {
   function tastoEsc() {
     var velo = document.querySelectorAll('.velo.visibile');
     if (velo.length) { var v = velo[velo.length - 1], b = v.querySelector('[data-chiudi]'); if (b) b.click(); else v.classList.remove('visibile'); return; }
-    if ($('fumetto').style.display === 'block') { $('fumetto').style.display = 'none'; return; }
+    if ($('fumetto').style.display === 'block') { nascondiFumetto(); return; }
     if ($('menuFiltro').style.display === 'block') { $('menuFiltro').style.display = 'none'; return; }
     if (sel || $('popCella').style.display === 'block') { chiudiSelezione(); return; }
     var att = document.activeElement;
@@ -1362,10 +1501,10 @@ function daCompilare(p, eGoogle) {
     else togliRigaGialla();
   });
   document.addEventListener('click', function (e) {
-    $('fumetto').style.display = 'none'; $('menuFiltro').style.display = 'none';
+    nascondiFumetto(); $('menuFiltro').style.display = 'none';
     if (!$('popCella').contains(e.target)) chiudiSelezione();
   });
-  $('contenitore').addEventListener('scroll', function () { $('fumetto').style.display = 'none'; if (sel) mostraSelezione(false); aggiornaBottoneIstruttori(); });
+  $('contenitore').addEventListener('scroll', function () { nascondiFumetto(); if (sel) mostraSelezione(false); aggiornaBottoneIstruttori(); });
 
   // Filtri
   $('fSede').onchange = function () { if (F.solo) lasciaRicerca(); F.sede = this.value; render(); };
