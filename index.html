@@ -116,9 +116,10 @@
   tbody.totali tr.t-tot td { background:#fff; color:#000; font-weight:900; padding-top:7px; padding-bottom:7px; border-bottom:2px solid #37474F; } tbody.totali tr.t-tot td.c-nome { font-size:17px; letter-spacing:.5px; } tbody.totali tr.t-tot td.tot-n { font-size:19px; font-weight:900; }
   tbody.totali tr.t-tot .d2 { display:inline-block; letter-spacing:-0.6px; transform-origin:center; }   /* 2 cifre: stessa altezza delle altre, se serve stringite in larghezza (stringiDueCifre) */
   tbody.totali tr.t-tot .zero { font-size:14px; }
-  tbody.totali tr.t-lim td, tbody.totali tr.t-nonop td, tbody.totali tr.t-ist td { font-weight:600; }  /* le righe «di cui» più leggere del TOTALE */
-  tbody.totali tr.t-lim td.tot-n, tbody.totali tr.t-nonop td.tot-n, tbody.totali tr.t-ist td.tot-n { font-size:12px; font-weight:600; }
-  tbody.totali tr.t-lim td.c-nome, tbody.totali tr.t-nonop td.c-nome, tbody.totali tr.t-ist td.c-nome { font-size:12px; }
+  tbody.totali tr.t-lim td, tbody.totali tr.t-nonop td, tbody.totali tr.t-ist td { font-weight:700; }  /* righe «di cui»: chiare, ma meno del TOTALE */
+  tbody.totali tr.t-lim td.tot-n, tbody.totali tr.t-nonop td.tot-n, tbody.totali tr.t-ist td.tot-n { font-size:15px; font-weight:800; padding-top:5px; padding-bottom:5px; }
+  tbody.totali tr.t-lim td.c-nome, tbody.totali tr.t-nonop td.c-nome, tbody.totali tr.t-ist td.c-nome { font-size:13.5px; }
+  tbody.totali .d2 { display:inline-block; letter-spacing:-0.5px; transform-origin:center; }
   tbody.totali .zero { color:#b5bcc6; font-weight:400; }
   tbody.totali td.tot-n { cursor:pointer; }
   /* Colonna illuminata dal TOTALE: passando col mouse o cliccando su un numero si vede di che specializzazione è */
@@ -220,7 +221,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 10/12 10:21</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 10/12 10:36</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -1009,11 +1010,14 @@ function contaTotali(persone, chiavi, chiaviGoogle) {
   }
   // Nel TOTALE i numeri hanno tutti la stessa altezza: quelli a due cifre, se non stanno nella colonna,
   // si stringono solo in larghezza (tutti dello stesso fattore, così restano uguali tra loro).
+  window.__stringiDueCifre = function () { stringiDueCifre(); };   // usato dalle prove automatiche
   function stringiDueCifre() {
-    var sp = $('contenitore').querySelectorAll('tbody.totali tr.t-tot .d2'), k = 1;
-    sp.forEach(function (s) { s.style.transform = ''; });
-    sp.forEach(function (s) { var libero = s.parentNode.clientWidth - 3, w = s.getBoundingClientRect().width; if (w > libero) k = Math.min(k, libero / w); });
-    if (k < 1) sp.forEach(function (s) { s.style.transform = 'scaleX(' + k.toFixed(3) + ')'; });
+    $('contenitore').querySelectorAll('tbody.totali tr.tot-riga').forEach(function (riga) {   // un fattore per ogni riga
+      var sp = riga.querySelectorAll('.d2'), k = 1;
+      sp.forEach(function (s) { s.style.transform = ''; });
+      sp.forEach(function (s) { var libero = s.parentNode.clientWidth - 3, w = s.getBoundingClientRect().width; if (w > libero) k = Math.min(k, libero / w); });
+      if (k < 1) sp.forEach(function (s) { s.style.transform = 'scaleX(' + k.toFixed(3) + ')'; });
+    });
   }
   function aggiornaBottoneIstruttori() {
     var cont = $('contenitore'), th = cont.querySelector('th.vert.ist-inizio'), b = $('bIstruttori');
