@@ -104,6 +104,9 @@
   td.cella.mod { cursor:pointer; } td.cella.mod:hover { outline:2px solid #FFB74D; outline-offset:-2px; }
   td.cella.cambiata { background:#FFF8E1; }
   .tenue { opacity:.25; }
+  /* Titoli di colonna sbiaditi: si sbiadisce solo la scritta. Con l'opacità sulla cella intera lo sfondo diventava
+     trasparente e, scorrendo, le righe si vedevano passare sotto i titoli bloccati in alto. */
+  th.vert.tenue { opacity:1; } th.vert.tenue .vt { opacity:.25; } th.vert.col-attiva .vt { opacity:1; }
   tr.sede td { padding:3px 6px; background:#EEF1F5; font-weight:700; text-transform:uppercase; font-size:12px; letter-spacing:.4px; position:sticky; left:0; }
   tr.persona:hover td { background:#F7FAFF; }
   /* Riga TOTALE in fondo: staccata dalla tabella, conta le persone mostrate (segue sede e filtri) */
@@ -221,7 +224,7 @@
   <div>
     <h1>Specializzazioni Personale VF Pordenone</h1>
     <div class="sotto" id="prospetto"></div>
-    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 10/12 10:36</span>
+    <span class="sotto" style="opacity:.6;white-space:nowrap">v. 21/12 22:50</span>
   </div>
   <span class="pill" id="semaforo"><span class="pall rosso"></span><span>…</span></span>
   <span class="spazio"></span>
@@ -736,7 +739,7 @@ function contaTotali(persone, chiavi, chiaviGoogle) {
     $('chips').innerHTML = chips.join('');
     $('chips').querySelectorAll('button').forEach(function (b) { b.onclick = function () {
       if (b.getAttribute('data-esci-cerca')) return esciRicerca();
-      var k = b.getAttribute('data-k'); if (k === '__qual') F.qualifiche = []; else delete F.colonne[k]; render();
+      var k = b.getAttribute('data-k'); if (k === '__qual') F.qualifiche = []; else delete F.colonne[k]; renderInCima();
     }; });
   }
 
@@ -801,29 +804,31 @@ function contaTotali(persone, chiavi, chiaviGoogle) {
       var v = b.getAttribute('data-m');
       if (F.solo) lasciaRicerca();
       if (!v || v === F.colonne[k]) delete F.colonne[k]; else F.colonne[k] = v;
-      m.style.display = 'none'; render();
+      m.style.display = 'none'; renderInCima();
     }; });
     m.querySelectorAll('input[data-q]').forEach(function (i) { i.onchange = function () {
       if (F.solo) lasciaRicerca();
       var q = i.getAttribute('data-q');
       if (!q) F.qualifiche = []; else if (i.checked) F.qualifiche.push(q); else F.qualifiche = F.qualifiche.filter(function (x) { return x !== q; });
-      render(); apriMenuFiltro('__qual', document.querySelector('[data-filtro="__qual"]') || ancora);
+      renderInCima(); apriMenuFiltro('__qual', document.querySelector('[data-filtro="__qual"]') || ancora);
     }; });
   }
   // Durante la ricerca di una persona i filtri di colonna restano da parte (e la tabella non appare "sbiadita").
   function colAtt() { return F.solo ? {} : F.colonne; }
   var attesaClicFiltro = null;
+  // Ogni cambio di filtro riporta la tabella in cima (resta lo scorrimento orizzontale): l'elenco filtrato si legge dall'inizio.
+  function renderInCima() { render(); $('contenitore').scrollTop = 0; }
   function filtroVeloce(k) {
     $('menuFiltro').style.display = 'none';
     if (k === '__qual') return togliFiltro(k);
     if (F.solo) lasciaRicerca();
     if (F.colonne[k]) delete F.colonne[k]; else F.colonne[k] = isGoogle(k) ? 'op' : 'si';
-    render();
+    renderInCima();
   }
   function togliFiltro(k) {
     if (k === '__qual') { if (!F.qualifiche.length) return; F.qualifiche = []; }
     else { if (!F.colonne[k]) return; delete F.colonne[k]; }
-    $('menuFiltro').style.display = 'none'; render();
+    $('menuFiltro').style.display = 'none'; renderInCima();
   }
   function descriviStato(st) {
     if (!st) return 'inserito a mano dall\'amministratore, in attesa del prossimo controllo del «Personale Operativo Specializzato»';
@@ -1297,7 +1302,7 @@ function contaTotali(persone, chiavi, chiaviGoogle) {
     if (att === $('fTesto') || att === $('fSede')) att.blur();   // dalle caselle dei filtri si va dritti alla schermata principale
     else if (rigaGialla) { togliRigaGialla(); return; }
     togliRigaGialla(); $('cercaGen').value = '';
-    if (filtriAttivi()) { azzeraFiltri(); render(); }
+    if (filtriAttivi()) { azzeraFiltri(); renderInCima(); }
     $('contenitore').scrollLeft = 0; aggiornaBottoneIstruttori();
   }
   document.addEventListener('keydown', function (e) {
@@ -1511,11 +1516,11 @@ function contaTotali(persone, chiavi, chiaviGoogle) {
   $('contenitore').addEventListener('scroll', function () { nascondiFumetto(); if (sel) mostraSelezione(false); aggiornaBottoneIstruttori(); });
 
   // Filtri
-  $('fSede').onchange = function () { if (F.solo) lasciaRicerca(); F.sede = this.value; render(); };
-  $('fTesto').oninput = function () { if (F.solo) { lasciaRicerca(); F.testo = this.value; return render(); } F.testo = this.value; renderTabella(); };
+  $('fSede').onchange = function () { if (F.solo) lasciaRicerca(); F.sede = this.value; renderInCima(); };
+  $('fTesto').oninput = function () { if (F.solo) { lasciaRicerca(); F.testo = this.value; return renderInCima(); } F.testo = this.value; renderTabella(); $('contenitore').scrollTop = 0; };
   $('fNascondi').onchange = function () { F.nascondi = this.checked; render(); };
   function azzeraFiltri() { F.sede = ''; F.testo = ''; $('fTesto').value = ''; $('fSede').value = ''; F.colonne = {}; F.qualifiche = []; F.nascondi = false; $('fNascondi').checked = false; }
-  $('bAzzera').onclick = function () { if (F.solo) lasciaRicerca(); azzeraFiltri(); render(); };
+  $('bAzzera').onclick = function () { if (F.solo) lasciaRicerca(); azzeraFiltri(); renderInCima(); };
   $('bApriFiltri').onclick = function () { $('filtri').classList.toggle('aperti'); };
 
   // Accesso
